@@ -1,4 +1,77 @@
-import requests
+import json
+import socket
+import urllib.parse
+import urllib.request
+import urllib.error
+
+
+class _Response:
+    def __init__(self, response):
+        self._response = response
+        self.status_code = response.status
+        self.url = response.url
+        self._body = response.read()
+
+    def json(self):
+        return json.loads(self._body.decode("utf-8"))
+
+    def raise_for_status(self):
+        if not 200 <= self.status_code < 400:
+            raise urllib.error.HTTPError(
+                self.url,
+                self.status_code,
+                "HTTP Error",
+                self._response.headers,
+                None,
+            )
+
+
+class _RequestsCompat:
+    class exceptions:
+        Timeout = TimeoutError
+        HTTPError = urllib.error.HTTPError
+        RequestException = urllib.error.URLError
+
+    @staticmethod
+    def _request(method, url, params=None, json=None, timeout=10):
+        if params:
+            separator = "&" if "?" in url else "?"
+            url = url + separator + urllib.parse.urlencode(params)
+
+        data = None
+        headers = {"Accept": "application/json"}
+        if json is not None:
+            data = json_module.dumps(json).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+
+        request = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return _Response(response)
+        except urllib.error.URLError as error:
+            if isinstance(error.reason, (socket.timeout, TimeoutError)):
+                raise TimeoutError("Server vaxtinda cavab vermedi") from error
+            raise
+
+    @staticmethod
+    def get(url, params=None, timeout=10, **kwargs):
+        return _RequestsCompat._request("GET", url, params=params, timeout=timeout)
+
+    @staticmethod
+    def post(url, json=None, timeout=10, **kwargs):
+        return _RequestsCompat._request("POST", url, json=json, timeout=timeout)
+
+    @staticmethod
+    def patch(url, json=None, timeout=10, **kwargs):
+        return _RequestsCompat._request("PATCH", url, json=json, timeout=timeout)
+
+    @staticmethod
+    def delete(url, timeout=10, **kwargs):
+        return _RequestsCompat._request("DELETE", url, timeout=timeout)
+
+
+json_module = json
+requests = _RequestsCompat()
 
 
 #Tapsiriq 1
